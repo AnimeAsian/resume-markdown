@@ -1,46 +1,915 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
-  <base href="/resume-markdown/">
-
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="ATS-friendly Markdown Resume Manager">
-
-  <!-- iOS meta tags & icons -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="resume_markdown">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Editable Markdown Resume — editable format and editable theme">
+  <title>Editable Markdown Resume</title>
+  <!-- Markdown parser (CDN, offline fallback handled below) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" id="marked-script"></script>
   <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>resume_markdown</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* ----------------------------------------------------------------
+       Theme variables — everything editable lives here
+       ---------------------------------------------------------------- */
+    :root {
+      /* Color theme */
+      --theme-bg: #fafafa;
+      --theme-surface: #ffffff;
+      --theme-text: #1f2937;
+      --theme-text-muted: #6b7280;
+      --theme-primary: #2563eb;
+      --theme-primary-dark: #1d4ed8;
+      --theme-accent: #0ea5e9;
+      --theme-border: #e5e7eb;
+      --theme-shadow: 0 4px 6px -1px rgba(0,0,0,0.06), 0 2px 4px -1px rgba(0,0,0,0.03);
+      --theme-shadow-strong: 0 10px 15px -3px rgba(0,0,0,0.08);
+
+      /* Typography */
+      --theme-font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      --theme-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --theme-font-size: 14;
+      --theme-line-height: 1.6;
+      --theme-heading-font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+      /* Layout / spacing */
+      --theme-radius: 10px;
+      --theme-section-gap: 1.6rem;
+      --theme-compact: 0; /* 0 = comfortable, 1 = compact */
+
+      /* Header accent */
+      --theme-rule-color: var(--theme-primary);
+    }
+
+    /* Dark theme override base */
+    [data-theme="dark"] {
+      --theme-bg: #0f172a;
+      --theme-surface: #1e293b;
+      --theme-text: #f1f5f9;
+      --theme-text-muted: #94a3b8;
+      --theme-primary: #60a5fa;
+      --theme-primary-dark: #3b82f6;
+      --theme-accent: #22d3ee;
+      --theme-border: #334155;
+      --theme-shadow: 0 4px 6px -1px rgba(0,0,0,0.4);
+      --theme-shadow-strong: 0 10px 15px -3px rgba(0,0,0,0.5);
+      --theme-rule-color: #60a5fa;
+    }
+
+    /* ----------------------------------------------------------------
+       Reset & base
+       ---------------------------------------------------------------- */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: calc(var(--theme-font-size) * 1%); }
+    body {
+      font-family: var(--theme-font);
+      background: var(--theme-bg);
+      color: var(--theme-text);
+      line-height: var(--theme-line-height);
+      min-height: 100vh;
+    }
+    a { color: var(--theme-primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ----------------------------------------------------------------
+       Header / toolbar
+       ---------------------------------------------------------------- */
+    .app-header {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--theme-surface);
+      border-bottom: 1px solid var(--theme-border);
+      box-shadow: var(--theme-shadow);
+      padding: 0.85rem 1.25rem;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem;
+    }
+    .app-header .brand { display:flex; align-items:center; gap:0.6rem; font-weight:700; font-size:1.15rem; letter-spacing:-0.4px; color: var(--theme-text); }
+    .app-header .brand .dot { width:8px; height:8px; border-radius:50%; background: var(--theme-accent); box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
+    [data-theme="dark"] .app-header .dot { box-shadow: 0 0 0 2px rgba(96,165,250,0.25); }
+    .app-header .actions { display:flex; gap:0.5rem; flex-wrap:wrap; }
+
+    .btn {
+      display:inline-flex; align-items:center; gap:0.45rem;
+      padding: 0.5rem 0.95rem; border-radius: var(--theme-radius);
+      border: 1px solid var(--theme-border);
+      background: var(--theme-surface); color: var(--theme-text);
+      font: 500 0.9rem var(--theme-font); cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--theme-primary); transform: translateY(-1px); box-shadow: var(--theme-shadow); }
+    .btn:active { transform: translateY(0); }
+    .btn.primary { background: var(--theme-primary); color: #fff; border-color: var(--theme-primary); }
+    .btn.primary:hover { background: var(--theme-primary-dark); box-shadow: var(--theme-shadow-strong); }
+    .btn.small { padding: 0.35rem 0.7rem; font-size:0.8rem; }
+    .btn.outline { background: transparent; }
+    .btn .k { font-size:0.75rem; font-family: var(--theme-font-mono); background: rgba(0,0,0,0.06); padding:0 0.35rem; border-radius:4px; }
+
+    .status {
+      font-size:0.8rem; color: var(--theme-text-muted); margin-left: auto;
+      padding: 0.2rem 0.6rem; border-radius: 20px;
+      background: rgba(0,0,0,0.04);
+    }
+    [data-theme="dark"] .status { background: rgba(255,255,255,0.06); }
+    .status.ok { color: var(--theme-accent); }
+
+    /* ----------------------------------------------------------------
+       Workspace (editor + preview)
+       ---------------------------------------------------------------- */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0;
+      height: calc(100vh - 72px);
+      max-height: calc(100vh - 72px);
+      overflow: hidden;
+    }
+    @media (min-width: 900px) {
+      .workspace { grid-template-columns: 420px 1fr; }
+    }
+
+    .panel { overflow: auto; background: var(--theme-surface); border-right: 1px solid var(--theme-border); }
+    .panel:last-child { border-right: none; }
+
+    .panel-header {
+      padding: 0.9rem 1.1rem; border-bottom: 1px solid var(--theme-border);
+      background: rgba(0,0,0,0.02);
+      font-weight: 700; font-size: 0.9rem; letter-spacing: -0.3px;
+      color: var(--theme-text);
+      display: flex; align-items:center; justify-content: space-between; gap:0.6rem;
+    }
+    [data-theme="dark"] .panel-header { background: rgba(255,255,255,0.03); }
+
+    /* ----------------------------------------------------------------
+       Editor
+       ---------------------------------------------------------------- */
+    .editor-wrap { height: 100%; display:flex; flex-direction:column; }
+    .editor-toolbar {
+      display:flex; gap:0.35rem; padding: 0.6rem 1.1rem;
+      border-bottom: 1px solid var(--theme-border);
+      background: rgba(0,0,0,0.02); flex-wrap:wrap;
+    }
+    [data-theme="dark"] .editor-toolbar { background: rgba(255,255,255,0.03); }
+    .editor-toolbar .btn { font-size:0.8rem; padding: 0.4rem 0.75rem; }
+    #editor {
+      flex:1; width:100%;
+      font-family: var(--theme-font-mono); font-size:0.88rem;
+      background: var(--theme-bg); color: var(--theme-text);
+      border: none; outline:none; padding: 1.1rem; resize:none;
+      line-height: 1.7; white-space: pre-wrap; word-wrap: break-word;
+      spellcheck: false;
+    }
+    #editor::placeholder { color: var(--theme-text-muted); }
+
+    /* ----------------------------------------------------------------
+       Preview
+       ---------------------------------------------------------------- */
+    .preview-wrap { height: 100%; display:flex; flex-direction:column; padding-bottom: 2rem; }
+    .preview-inner { padding: 1.5rem; overflow-y:auto; }
+
+    /* Resume page (what gets exported / printed) */
+    .resume-page {
+      max-width: 900px; margin: 0 auto;
+      background: var(--theme-surface);
+      color: var(--theme-text);
+      padding: 2.2rem 2.4rem 3rem;
+      border-radius: var(--theme-radius);
+      box-shadow: var(--theme-shadow);
+      position: relative;
+    }
+    @media print {
+      .resume-page { box-shadow: none; border: 1px solid var(--theme-border); width: 100%; max-width: 100%; padding: 0.6in 0.75in; }
+    }
+
+    .resume-page header.resume-head { border-bottom: 4px solid var(--theme-rule-color); padding-bottom: 1rem; margin-bottom: 1.6rem; }
+    .resume-page h1 { font-family: var(--theme-heading-font); font-size: 2.5rem; line-height: 1.1; letter-spacing: -0.5px; margin-bottom: 0.2rem; }
+    .resume-page .title { font-size: 1.05rem; color: var(--theme-primary); font-weight: 700; margin-bottom: 0.35rem; }
+    .resume-page .contact { font-size: 0.9rem; color: var(--theme-text-muted); letter-spacing: 0.2px; }
+    .resume-page .contact b { color: var(--theme-text); }
+
+    .resume-page h2 {
+      font-family: var(--theme-heading-font);
+      font-size: 1.05rem; text-transform: uppercase; letter-spacing: 1.6px;
+      color: var(--theme-text); margin: 0 0 0.75rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1.5px solid var(--theme-border);
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .resume-page h2 .sec-mark {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--theme-accent);
+      box-shadow: 0 0 0 3px rgba(14,165,233,0.15);
+    }
+    [data-theme="dark"] .resume-page h2 .sec-mark { box-shadow: 0 0 0 3px rgba(34,211,238,0.2); }
+
+    .resume-page h3 {
+      font-family: var(--theme-heading-font);
+      font-size: 1.02rem; color: var(--theme-primary-dark); margin: 1.1rem 0 0.2rem;
+      font-weight: 700;
+    }
+    .resume-page h3 .date { font-weight: 400; color: var(--theme-text-muted); font-size: 0.88rem; margin-left: 0.5rem; }
+
+    .resume-page p { margin: 0 0 0.7rem; font-size: 0.95rem; }
+    .resume-page ul { margin: 0.1rem 0 0.85rem 1.15rem; padding: 0; }
+    .resume-page ul li {
+      margin: 0.28rem 0; font-size: 0.95rem; position: relative; padding-left: 0.4rem;
+    }
+    .resume-page ul li::before {
+      content: "•"; color: var(--theme-primary); font-weight: 800; position: absolute; left: -0.85rem;
+    }
+    .resume-page hr { border: none; border-top: 1px solid var(--theme-border); margin: 1.5rem 0; opacity: 0.6; }
+
+    /* Compact layout */
+    [data-compact="1"] .resume-page { padding: 1.5rem 1.8rem; }
+    [data-compact="1"] .resume-page h1 { font-size: 2.1rem; }
+    [data-compact="1"] .resume-page h2 { font-size: 0.95rem; margin-top: 1.1rem; }
+    [data-compact="1"] .resume-page h3 { margin-top: 0.85rem; }
+    [data-compact="1"] .resume-page p, [data-compact="1"] .resume-page ul li { font-size: 0.88rem; margin-bottom: 0.5rem; }
+    [data-compact="1"] .resume-page ul { margin-bottom: 0.6rem; }
+    [data-compact="1"] .resume-page hr { margin: 1rem 0; }
+
+    /* Empty / error states */
+    .empty-preview {
+      grid-place-content: center; text-align: center; color: var(--theme-text-muted);
+      font-size: 1rem; padding: 3rem 1rem;
+    }
+
+    /* ----------------------------------------------------------------
+       Theme panel
+       ---------------------------------------------------------------- */
+    .theme-card {
+      padding: 1.1rem; border: 1px solid var(--theme-border);
+      border-radius: var(--theme-radius); background: var(--theme-surface);
+      box-shadow: var(--theme-shadow);
+    }
+    .theme-card h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; color: var(--theme-text-muted); margin-bottom: 0.85rem; }
+    .theme-presets { display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom: 1rem; }
+    .theme-presets .btn { flex:1; min-width: 70px; justify-content:center; font-size:0.78rem; padding: 0.45rem 0.5rem; }
+    .theme-presets .btn.active { border-color: var(--theme-primary); background: rgba(37,99,235,0.08); color: var(--theme-primary-dark); }
+    [data-theme="dark"] .theme-presets .btn.active { background: rgba(96,165,250,0.15); color: #60a5fa; }
+
+    .theme-field { margin-bottom: 0.9rem; }
+    .theme-field:last-child { margin-bottom: 0; }
+    .theme-field label { display:block; font-size:0.8rem; font-weight:600; color: var(--theme-text-muted); margin-bottom: 0.4rem; letter-spacing:0.3px; text-transform: uppercase; }
+    .theme-field .row { display:flex; gap:0.55rem; align-items:center; flex-wrap:wrap; }
+    input[type="color"] { width: 34px; height: 34px; border: none; background: none; cursor: pointer; border-radius: 6px; }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: none; border-radius: 6px; }
+    input[type="range"] { flex:1; cursor: pointer; accent-color: var(--theme-primary); }
+    select, input[type="text"] {
+      width: 100%; padding: 0.45rem 0.7rem; border-radius: 6px;
+      border: 1px solid var(--theme-border); background: var(--theme-bg);
+      color: var(--theme-text); font: 0.88rem var(--theme-font);
+    }
+    select:focus, input[type="text"]:focus { outline: none; border-color: var(--theme-primary); }
+
+    .font-row { display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; }
+    .font-chip { padding: 0.3rem 0.65rem; border-radius: 6px; border: 1px solid var(--theme-border); background: var(--theme-surface); color: var(--theme-text); font-size:0.8rem; cursor: pointer; white-space: nowrap; }
+    .font-chip:hover { border-color: var(--theme-primary); }
+    .font-chip.active { background: var(--theme-primary); color: #fff; border-color: var(--theme-primary); }
+
+    .toggle-row { display:flex; align-items:center; gap:0.6rem; margin-top:0.2rem; }
+    .switch { position:relative; width:44px; height:24px; }
+    .switch input { opacity:0; width:0; height:0; }
+    .slider { position:absolute; top:0; left:0; right:0; bottom:0; background: var(--theme-border); border-radius: 24px; transition: .2s; cursor: pointer; }
+    .slider:before { position:absolute; content:""; height:18px; width:18px; left:3px; bottom:3px; background:#fff; border-radius:50%; transition:.2s; }
+    input:checked + .slider { background: var(--theme-primary); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    /* ----------------------------------------------------------------
+       Footer / export
+       ---------------------------------------------------------------- */
+    .app-footer {
+      position: sticky; bottom: 0; z-index: 50;
+      background: var(--theme-surface);
+      border-top: 1px solid var(--theme-border);
+      padding: 0.7rem 1.25rem;
+      display:flex; align-items:center; justify-content: space-between; gap:0.8rem;
+      box-shadow: 0 -2px 4px -1px rgba(0,0,0,0.04);
+    }
+    .hint { font-size:0.8rem; color: var(--theme-text-muted); }
+    .export-group { display:flex; gap:0.5rem; }
+
+    /* ----------------------------------------------------------------
+       Toast
+       ---------------------------------------------------------------- */
+    .toast {
+      position: fixed; top: 90px; right: 1.2rem; z-index: 100;
+      padding: 0.75rem 1.1rem; border-radius: var(--theme-radius);
+      background: var(--theme-surface); color: var(--theme-text);
+      border: 1px solid var(--theme-border); box-shadow: var(--theme-shadow-strong);
+      font-size:0.88rem; display: flex; align-items:center; gap:0.6rem;
+      transform: translateX(140%); transition: transform 0.25s ease;
+    }
+    .toast.show { transform: translateX(0); }
+
+    /* ----------------------------------------------------------------
+       Overlay (theme panel toggle on mobile)
+       ---------------------------------------------------------------- */
+    .theme-toggle-btn { position: relative; }
+    .theme-badge { position:absolute; top:-6px; right:-6px; width:10px; height:10px; border-radius:50%; background:#ef4444; border:2px solid var(--theme-surface); opacity:0; transition:opacity .2s; }
+    .theme-badge.active { opacity:1; }
+
+    /* hide default print-only chrome */
+    .no-print { display: block; }
+    @media print { .no-print { display: none !important; } body { background: #fff; } .workspace { height: auto; max-height: none; overflow: visible; } .panel { border: none; overflow: visible; } }
+
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+  <header class="app-header">
+    <div class="brand">
+      <div class="dot"></div>
+      <span>Editable&nbsp;Markdown&nbsp;Resume</span>
+    </div>
+    <div class="actions">
+      <button class="btn outline small" id="btnTheme" title="Theme settings"><span class="k">⚙</span> Theme</button>
+      <button class="btn small" id="btnDark" title="Toggle dark mode"><span class="k">🌙</span> Dark</button>
+      <button class="btn small" id="btnCompact" title="Toggle compact layout"><span class="k">⤊</span> Compact</button>
+      <button class="btn small" id="btnPreview" title="Preview only (hide editor)"><span class="k">𑁍</span> Preview</button>
+    </div>
+    <div class="status" id="status">Ready</div>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <!-- Editor panel -->
+    <div class="panel" id="editorPanel">
+      <div class="panel-header">
+        Resume Format (Markdown)
+        <span id="editIndicator" style="font-weight:400;font-size:0.78rem;color:var(--theme-text-muted);">editable</span>
+      </div>
+      <div class="editor-wrap">
+        <div class="editor-toolbar">
+          <button class="btn outline small" onclick="insertMarkdown('## SECTION NAME\n\n')">H2 Section</button>
+          <button class="btn outline small" onclick="insertMarkdown('### Role | Company, City\n*Month Year – Present*\n\n- Achievement one\n- Achievement two\n\n')">Experience</button>
+          <button class="btn outline small" onclick="insertMarkdown('- List item\n- List item\n\n')">Bullet list</button>
+          <button class="btn outline small" onclick="insertMarkdown('---\n\n')">Divider</button>
+          <button class="btn outline small" id="btnWordWrap" title="Toggle word wrap">Wrap</button>
+        </div>
+        <textarea id="editor" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <!-- Preview panel -->
+    <div class="panel">
+      <div class="panel-header" style="justify-content:space-between;">
+        Live Preview
+        <button class="btn small" id="btnOpenTheme" title="Open theme settings"><span class="k">⚙</span> Theme</button>
+      </div>
+
+      <!-- Theme settings card (collapsible) -->
+      <div id="themeCard" class="theme-card" style="margin:1rem 1.1rem; display:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
+          <div style="font-weight:700;font-size:0.85rem;text-transform:uppercase;letter-spacing:1px;color:var(--theme-text-muted);">Theme settings</div>
+          <button class="btn outline small" id="btnCloseTheme" style="padding:0.25rem 0.6rem;font-size:0.75rem;">Close</button>
+        </div>
+
+        <div class="theme-field">
+          <label>Theme preset</label>
+          <div class="theme-presets">
+            <button class="btn active" data-preset="modern">Modern</button>
+            <button class="btn" data-preset="classic">Classic</button>
+            <button class="btn" data-preset="minimal">Minimal</button>
+            <button class="btn" data-preset="dark">Dark</button>
+            <button class="btn" data-preset="creative">Creative</button>
+            <button class="btn outline small" id="btnResetTheme" style="flex:none;">Reset</button>
+          </div>
+        </div>
+
+        <div class="theme-field">
+          <label>Background</label>
+          <div class="row">
+            <input type="color" id="colorBg" value="#fafafa">
+            <input type="color" id="colorSurface" value="#ffffff">
+          </div>
+        </div>
+        <div class="theme-field">
+          <label>Text / Primary / Accent</label>
+          <div class="row">
+            <input type="color" id="colorText" value="#1f2937">
+            <input type="color" id="colorPrimary" value="#2563eb">
+            <input type="color" id="colorAccent" value="#0ea5e9">
+          </div>
+        </div>
+        <div class="theme-field">
+          <label>Muted text / Border</label>
+          <div class="row">
+            <input type="color" id="colorMuted" value="#6b7280">
+            <input type="color" id="colorBorder" value="#e5e7eb">
+          </div>
+        </div>
+        <div class="theme-field">
+          <label>Font family</label>
+          <div class="font-row" id="fontChips">
+            <span class="font-chip active" data-font="system" title="System sans">System</span>
+            <span class="font-chip" data-font="Inter" title="Inter">Inter</span>
+            <span class="font-chip" data-font="Roboto" title="Roboto">Roboto</span>
+            <span class="font-chip" data-font="Merriweather" title="Merriweather (serif)">Merriweather</span>
+            <span class="font-chip" data-font="Playfair Display" title="Playfair Display (serif)">Playfair</span>
+            <span class="font-chip" data-font="Source Code Pro" title="Source Code Pro (mono)">Mono</span>
+          </div>
+        </div>
+        <div class="theme-field">
+          <label>Font size <span id="fontSizeVal" style="font-weight:400;color:var(--theme-text);">14px</span></label>
+          <div class="row">
+            <input type="range" id="fontSize" min="10" max="20" step="1" value="14">
+          </div>
+        </div>
+        <div class="theme-field">
+          <label>Section rule color</label>
+          <input type="color" id="colorRule" value="#2563eb">
+        </div>
+        <div class="toggle-row">
+          <input type="checkbox" id="switchCompact" class="switch-input">
+          <label for="switchCompact" style="margin:0;font-weight:600;font-size:0.9rem;color:var(--theme-text);">Compact spacing</label>
+        </div>
+      </div>
+
+      <div class="preview-inner" id="previewInner">
+        <div class="empty-preview" id="emptyState">Edit the markdown on the left to build your resume.</div>
+        <div class="resume-page no-print" id="resume"></div>
+        <!-- print-only copy for clean PDF export -->
+        <div class="resume-page" id="resumePrint" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <div class="hint" id="footerHint">Auto-saves to browser storage · <b>⌘S / Ctrl+S</b> exports HTML</div>
+    <div class="export-group">
+      <button class="btn outline small" id="btnDownloadMd">⬇ .md</button>
+      <button class="btn outline small" id="btnDownloadHtml">⬇ .html</button>
+      <button class="btn primary small" id="btnPrint">𖹋 Print / PDF</button>
+      <button class="btn outline small" id="btnResetMd">Reset to default</button>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"><span id="toastMsg">Saved</span></div>
+
+<script>
+/* ------------------------------------------------------------------ */
+/* Default resume content (embedded so it works offline / anywhere)   */
+/* ------------------------------------------------------------------ */
+const DEFAULT_MD = `# Jane Doe
+**Senior Software Engineer**  
+San Francisco, CA | (555) 123-4567 | janedoe@example.com | github.com/janedoe | linkedin.com/in/janedoe
+
+---
+
+## PROFESSIONAL SUMMARY
+
+Results-oriented Senior Software Engineer with 8+ years of experience designing and developing highly scalable web applications and microservices. Proven track record of improving system performance, mentoring junior engineers, and delivering mission-critical software on time.
+
+---
+
+## SKILLS & TECHNOLOGIES
+
+**Programming Languages:** JavaScript, TypeScript, Python, Go, Java  
+**Frontend Frameworks:** React, Vue.js, Flutter, Next.js  
+**Backend & Cloud:** Node.js, Express, AWS (EC2, S3, Lambda), Docker, Kubernetes  
+**Databases:** PostgreSQL, MongoDB, Redis, Elasticsearch  
+**Tools & Practices:** Git, CI/CD (GitHub Actions, Jenkins), Agile/Scrum, TDD
+
+---
+
+## PROFESSIONAL EXPERIENCE
+
+### Senior Software Engineer | TechNova Solutions, San Francisco, CA
+*January 2021 - Present*
+
+- Architected and deployed a highly available microservices ecosystem that processes over 10M transactions daily, reducing average response time by 40%.
+- Led the migration of a legacy monolithic application to a containerized Node.js architecture using Docker and Kubernetes.
+- Designed and implemented a real-time analytics dashboard using React and WebSockets, providing business stakeholders with live KPI tracking.
+- Mentored a team of 4 junior developers through regular pair programming and code reviews, resulting in a 25% reduction in production bugs.
+- Established automated CI/CD pipelines via GitHub Actions, reducing deployment times from 45 minutes to under 10 minutes.
+
+### Software Engineer | Innovatech Systems, Austin, TX
+*June 2017 - December 2020*
+
+- Developed and maintained multiple RESTful APIs using Python (Django) and PostgreSQL, serving millions of active users.
+- Optimized database queries and introduced Redis caching, which decreased load times by 30% for the core customer-facing portal.
+- Collaborated cross-functionally with product managers and designers to launch a new mobile application that achieved 100K+ downloads in the first month.
+- Wrote extensive unit and integration tests (achieving 85% coverage) to ensure the stability of the payment processing pipeline.
+
+### Junior Developer | StartupHub, Austin, TX
+*August 2015 - May 2017*
+
+- Assisted in the development of a responsive web platform using HTML, CSS, and Vanilla JavaScript.
+- Implemented third-party API integrations (Stripe, Twilio) for processing payments and sending SMS notifications.
+- Participated in daily stand-ups and sprint planning sessions as part of an Agile development team.
+
+---
+
+## EDUCATION
+
+### Bachelor of Science in Computer Science | University of Texas at Austin
+*August 2011 - May 2015*
+
+- Graduated with Honors (GPA: 3.8/4.0)
+- Relevant Coursework: Data Structures, Algorithms, Database Management Systems, Cloud Computing
+
+---
+
+## RECOGNITIONS
+
+- **Employee of the Year (2022)** – Awarded for exceptional contributions to the core infrastructure rewrite at TechNova Solutions.
+- **First Place, Global Hackathon (2019)** – Developed an AI-powered accessibility tool for visually impaired users.
+- **AWS Certified Solutions Architect – Associate (2020)**
+`;
+
+/* ------------------------------------------------------------------ */
+/* State                                                              */
+/* ------------------------------------------------------------------ */
+let markdown = localStorage.getItem('resume_markdown') || DEFAULT_MD;
+let theme = {
+  preset: 'modern',
+  bg: '#fafafa', surface: '#ffffff', text: '#1f2937',
+  muted: '#6b7280', primary: '#2563eb', accent: '#0ea5e9',
+  border: '#e5e7eb', rule: '#2563eb',
+  font: 'system', fontSize: 14, compact: 0, dark: 0
+};
+
+const els = {
+  editor: document.getElementById('editor'),
+  resume: document.getElementById('resume'),
+  resumePrint: document.getElementById('resumePrint'),
+  previewInner: document.getElementById('previewInner'),
+  emptyState: document.getElementById('emptyState'),
+  status: document.getElementById('status'),
+  toast: document.getElementById('toast'),
+  toastMsg: document.getElementById('toastMsg'),
+  fontSize: document.getElementById('fontSize'),
+  fontSizeVal: document.getElementById('fontSizeVal'),
+  body: document.body,
+  html: document.documentElement,
+  themeCard: document.getElementById('themeCard'),
+  workspace: document.getElementById('workspace'),
+  editorPanel: document.getElementById('editorPanel'),
+  btnPreview: document.getElementById('btnPreview'),
+  switchCompact: document.getElementById('switchCompact'),
+};
+
+const colorEls = {
+  bg: document.getElementById('colorBg'),
+  surface: document.getElementById('colorSurface'),
+  text: document.getElementById('colorText'),
+  primary: document.getElementById('colorPrimary'),
+  accent: document.getElementById('colorAccent'),
+  muted: document.getElementById('colorMuted'),
+  border: document.getElementById('colorBorder'),
+  rule: document.getElementById('colorRule'),
+};
+
+/* ------------------------------------------------------------------ */
+/* Theme presets                                                      */
+/* ------------------------------------------------------------------ */
+const PRESETS = {
+  modern:  { bg:'#fafafa', surface:'#ffffff', text:'#1f2937', muted:'#6b7280', primary:'#2563eb', accent:'#0ea5e9', border:'#e5e7eb', rule:'#2563eb', font:'system', fontSize:14, compact:0, dark:0 },
+  classic: { bg:'#ffffff', surface:'#ffffff', text:'#111827', muted:'#4b5563', primary:'#111827', accent:'#b91c1c', border:'#d1d5db', rule:'#111827', font:'system', fontSize:13, compact:0, dark:0 },
+  minimal: { bg:'#ffffff', surface:'#fafafa', text:'#374151', muted:'#9ca3af', primary:'#374151', accent:'#6b7280', border:'#e5e7eb', rule:'#e5e7eb', font:'system', fontSize:13, compact:0, dark:0 },
+  dark:    { bg:'#0f172a', surface:'#1e293b', text:'#f1f5f9', muted:'#94a3b8', primary:'#60a5fa', accent:'#22d3ee', border:'#334155', rule:'#60a5fa', font:'system', fontSize:13, compact:0, dark:1 },
+  creative:{ bg:'#fdf2f8', surface:'#ffffff', text:'#831843', muted:'#be185d', primary:'#db2777', accent:'#f472b6', border:'#fce7f3', rule:'#be185d', font:'system', fontSize:13, compact:0, dark:0 },
+};
+
+function loadThemeIntoUI(t){
+  // radio buttons
+  document.querySelectorAll('.theme-presets .btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.preset === t.preset);
+  });
+  colorEls.bg.value = t.bg;
+  colorEls.surface.value = t.surface;
+  colorEls.text.value = t.text;
+  colorEls.primary.value = t.primary;
+  colorEls.accent.value = t.accent;
+  colorEls.muted.value = t.muted;
+  colorEls.border.value = t.border;
+  colorEls.rule.value = t.rule;
+  // font chips
+  document.querySelectorAll('.font-chip').forEach(c=>{
+    c.classList.toggle('active', c.dataset.font === t.font);
+  });
+  els.fontSize.value = t.fontSize;
+  els.fontSizeVal.textContent = t.fontSize + 'px';
+  els.switchCompact.checked = t.compact === 1;
+  applyTheme(t);
+}
+
+function applyTheme(t){
+  const root = els.html;
+  root.setAttribute('data-theme', t.dark === 1 ? 'dark' : 'light');
+  root.setAttribute('data-compact', t.compact === 1 ? '1' : '0');
+  root.style.setProperty('--theme-bg', t.bg);
+  root.style.setProperty('--theme-surface', t.surface);
+  root.style.setProperty('--theme-text', t.text);
+  root.style.setProperty('--theme-text-muted', t.muted);
+  root.style.setProperty('--theme-primary', t.primary);
+  root.style.setProperty('--theme-primary-dark', shadeColor(t.primary, -15));
+  root.style.setProperty('--theme-accent', t.accent);
+  root.style.setProperty('--theme-border', t.border);
+  root.style.setProperty('--theme-rule-color', t.rule);
+  root.style.setProperty('--theme-font-size', t.fontSize);
+  // load google font if needed
+  loadGoogleFont(t.font);
+  // editor font
+  els.editor.style.fontFamily = t.font === 'system' ? 'var(--theme-font-mono)' : `var(--theme-font-mono), ${quoteFont(t.font)}`;
+}
+
+/* lighten/darken a hex by pct */
+function shadeColor(hex, pct){
+  let c = hex.charAt(0)=='#' ? hex.substring(1) : hex;
+  if(c.length===3) c = c.split('').map(ch=>ch+ch).join('');
+  const r = Math.min(255, Math.max(0, parseInt(c.substring(0,2),16) + pct*255/100));
+  const g = Math.min(255, Math.max(0, parseInt(c.substring(2,4),16) + pct*255/100));
+  const b = Math.min(255, Math.max(0, parseInt(c.substring(4,6),16) + pct*255/100));
+  return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+}
+
+function quoteFont(f){
+  return '"' + f.replace(/"/g, '\\"') + '"';
+}
+
+let gfontLoaded = '';
+function loadGoogleFont(name){
+  const map = {
+    Inter: 'Inter:wght@400;600;800&display=swap',
+    Roboto: 'Roboto:wght@400;700&display=swap',
+    'Merriweather': 'Merriweather:wght@400;700&display=swap',
+    'Playfair Display': 'Playfair+Display:wght@700&display=swap',
+    'Source Code Pro': 'Source+Code+Pro:wght@400&display=swap',
+  };
+  if(name==='system') return;
+  if(gfontLoaded === name) return;
+  gfontLoaded = name;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=' + map[name];
+  document.head.appendChild(link);
+  document.documentElement.style.setProperty('--theme-font', quoteFont(name));
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown rendering                                                 */
+/* ------------------------------------------------------------------ */
+function renderResume(){
+  // Use marked if available; fallback simple render
+  let html;
+  if(typeof marked !== 'undefined'){
+    html = marked.parse(markdown, { gfm: true, breaks: true, mangle: false });
+  } else {
+    html = simpleRender(markdown);
+  }
+  els.resume.innerHTML = html;
+  els.resumePrint.innerHTML = html;
+  els.emptyState.style.display = markdown.trim() ? 'none' : 'block';
+  els.previewInner.scrollTop = 0;
+}
+
+function simpleRender(text){
+  const esc = t => t.replace(/[&<>"']/g, ch=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[ch]));
+  return text.split(/\n---\s*\n/).map(sec=>{
+    const lines = sec.trim().split('\n');
+    let out='';
+    for(const ln of lines){
+      if(/^#{1,3}\s/.test(ln)){
+        const m = ln.match(/^(#{1,3})\s(.*)$/);
+        const h = 'h'+m[1].length;
+        out += `<${h}>${esc(m[2])}</${h}>`;
+      } else if(/^\*[^*]+\*$/.test(ln)){
+        out += `<p><em>${esc(ln.slice(1,-1))}</em></p>`;
+      } else if(/^\s*[-*]\s/.test(ln)){
+        out += `<ul><li>${esc(ln.replace(/^[-*]\s/,''))}</li></ul>`;
+      } else if(ln.trim()===''){
+        out += '<br>';
+      } else {
+        out += `<p>${esc(ln)}</p>`;
+      }
+    }
+    return out;
+  }).join('<hr>');
+}
+
+/* ------------------------------------------------------------------ */
+/* Auto-save                                                          */
+/* ------------------------------------------------------------------ */
+let saveTimer;
+function markDirty(){ els.status.textContent = 'Unsaved changes'; els.status.classList.remove('ok'); }
+function save(){
+  localStorage.setItem('resume_markdown', markdown);
+  els.status.textContent = 'Saved';
+  els.status.classList.add('ok');
+  showToast('Saved to browser storage');
+}
+function scheduleSave(){
+  markDirty();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 700);
+}
+function showToast(msg){
+  els.toastMsg.textContent = msg;
+  els.toast.classList.add('show');
+  setTimeout(()=> els.toast.classList.remove('show'), 1800);
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme control wiring                                               */
+/* ------------------------------------------------------------------ */
+function setThemeField(key, value){
+  theme[key] = value;
+  applyTheme(theme);
+  markDirty(); // theme is part of the saved state indirectly via applyTheme; we persist theme separately below
+  localStorage.setItem('resume_theme', JSON.stringify(theme));
+}
+
+document.querySelectorAll('.theme-presets .btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    const p = b.dataset.preset;
+    theme = {...PRESETS[p], preset: p};
+    loadThemeIntoUI(theme);
+    localStorage.setItem('resume_theme', JSON.stringify(theme));
+    showToast('Theme: ' + p);
+  });
+});
+
+Object.entries(colorEls).forEach(([key, el])=>{
+  el.addEventListener('input', ()=> setThemeField(key, el.value));
+});
+
+document.querySelectorAll('.font-chip').forEach(c=>{
+  c.addEventListener('click', ()=>{
+    setThemeField('font', c.dataset.font);
+    loadThemeIntoUI(theme); // to refresh active chip
+  });
+});
+
+els.fontSize.addEventListener('input', ()=>{
+  theme.fontSize = parseInt(els.fontSize.value, 10);
+  els.fontSizeVal.textContent = theme.fontSize + 'px';
+  applyTheme(theme);
+  localStorage.setItem('resume_theme', JSON.stringify(theme));
+});
+
+els.switchCompact.addEventListener('change', ()=>{
+  theme.compact = els.switchCompact.checked ? 1 : 0;
+  applyTheme(theme);
+  localStorage.setItem('resume_theme', JSON.stringify(theme));
+});
+
+// Persisted theme load
+const savedTheme = localStorage.getItem('resume_theme');
+if(savedTheme){
+  try { theme = {...PRESETS[theme.preset], ...JSON.parse(savedTheme)}; } catch(e){}
+}
+loadThemeIntoUI(theme);
+
+/* ------------------------------------------------------------------ */
+/* Editor wiring                                                      */
+/* ------------------------------------------------------------------ */
+els.editor.value = markdown;
+els.editor.addEventListener('input', (e)=>{
+  markdown = e.target.value;
+  renderResume();
+  scheduleSave();
+});
+
+function insertMarkdown(txt){
+  const ta = els.editor;
+  const start = ta.selectionStart, end = ta.selectionEnd;
+  markdown = markdown.slice(0, start) + txt + markdown.slice(end);
+  ta.value = markdown;
+  ta.selectionStart = ta.selectionEnd = start + txt.length;
+  ta.focus();
+  renderResume();
+  scheduleSave();
+}
+
+// toolbar shortcuts
+document.getElementById('btnWordWrap').addEventListener('click', ()=>{
+  els.editor.style.whiteSpace = els.editor.style.whiteSpace === 'pre-wrap' ? 'normal' : 'pre-wrap';
+});
+
+// Reset resume to default
+document.getElementById('btnResetMd').addEventListener('click', ()=>{
+  if(!confirm('Reset resume to default content? This cannot be undone.')) return;
+  markdown = DEFAULT_MD;
+  els.editor.value = markdown;
+  renderResume();
+  save();
+});
+
+// Theme panel toggle
+document.getElementById('btnTheme').addEventListener('click', ()=>{
+  els.themeCard.style.display = els.themeCard.style.display === 'block' ? 'none' : 'block';
+});
+document.getElementById('btnOpenTheme').addEventListener('click', ()=>{
+  els.themeCard.style.display = 'block';
+  els.themeCard.scrollIntoView({behavior:'smooth', block:'nearest'});
+});
+document.getElementById('btnCloseTheme').addEventListener('click', ()=>{
+  els.themeCard.style.display = 'none';
+});
+document.getElementById('btnResetTheme').addEventListener('click', ()=>{
+  theme = {...PRESETS.modern, preset:'modern'};
+  loadThemeIntoUI(theme);
+  localStorage.setItem('resume_theme', JSON.stringify(theme));
+  showToast('Theme reset');
+});
+
+// Dark mode toggle
+document.getElementById('btnDark').addEventListener('click', ()=>{
+  theme.dark = theme.dark === 1 ? 0 : 1;
+  applyTheme(theme);
+  localStorage.setItem('resume_theme', JSON.stringify(theme));
+  showToast(theme.dark ? 'Dark mode on' : 'Dark mode off');
+});
+
+// Compact toggle
+document.getElementById('btnCompact').addEventListener('click', ()=>{
+  theme.compact = theme.compact === 1 ? 0 : 1;
+  els.switchCompact.checked = theme.compact === 1;
+  applyTheme(theme);
+  localStorage.setItem('resume_theme', JSON.stringify(theme));
+  showToast(theme.compact ? 'Compact on' : 'Comfortable layout');
+});
+
+// Preview only toggle
+let previewOnly = false;
+document.getElementById('btnPreview').addEventListener('click', ()=>{
+  previewOnly = !previewOnly;
+  els.editorPanel.style.display = previewOnly ? 'none' : '';
+  els.workspace.style.gridTemplateColumns = previewOnly ? '1fr' : '420px 1fr';
+  document.getElementById('btnPreview').textContent = previewOnly ? '𑁍 Edit' : '𑁍 Preview';
+  renderResume();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e)=>{
+  if((e.ctrlKey || e.metaKey) && e.key === 's'){
+    e.preventDefault();
+    save();
+    showToast('Saved');
+  }
+  if((e.ctrlKey || e.metaKey) && e.key === 'p'){
+    e.preventDefault();
+    printResume();
+  }
+  if((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'E'){
+    e.preventDefault();
+    els.themeCard.style.display = els.themeCard.style.display === 'block' ? 'none' : 'block';
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Export                                                             */
+/* ------------------------------------------------------------------ */
+document.getElementById('btnDownloadMd').addEventListener('click', ()=>{
+  const blob = new Blob([markdown], {type: 'text/markdown;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'resume.md'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Resume markdown downloaded');
+});
+
+document.getElementById('btnDownloadHtml').addEventListener('click', ()=>{
+  const css = Array.from(document.querySelectorAll('style'))
+    .map(s => s.outerHTML).join('\n');
+  // inline the resolved theme vars into a snapshot of the resume page
+  const resumeHtml = els.resumePrint.outerHTML;
+  const doc = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+${css}
+<style>
+  body{font-family:var(--theme-font);background:var(--theme-bg);color:var(--theme-text);padding:2rem;}
+  .resume-page{max-width:900px;margin:0 auto;background:var(--theme-surface);color:var(--theme-text);
+    padding:2.2rem 2.4rem 3rem;border-radius:var(--theme-radius);box-shadow:var(--theme-shadow);}
+  .no-print{display:none;}
+</style>
+</head>
+<body>${resumeHtml}</body></html>`;
+  const blob = new Blob([doc], {type: 'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'resume.html'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Resume HTML downloaded');
+});
+
+function printResume(){
+  // render print copy then print
+  els.resumePrint.innerHTML = els.resume.innerHTML;
+  els.resumePrint.style.display = 'block';
+  window.print();
+  els.resumePrint.style.display = 'none';
+}
+document.getElementById('btnPrint').addEventListener('click', printResume);
+
+/* ------------------------------------------------------------------ */
+/* Init                                                               */
+/* ------------------------------------------------------------------ */
+renderResume();
+save(); // ensure localStorage has a baseline
+
+</script>
 </body>
 </html>
