@@ -1,0 +1,61 @@
+.resume-page {
+  box-sizing: border-box;
+  max-width: 51rem;
+  margin: auto;
+  padding: clamp(1.15rem, 5%, 3rem);
+  overflow-wrap: anywhere;
+  border-radius: .25rem;
+  background: var(--paper, #fff);
+  color: var(--ink, #1f2937);
+  box-shadow: 0 2px 12px #1b294021;
+  font-family: var(--resume-font, system-ui, sans-serif);
+  font-size: var(--resume-size, 14px);
+  line-height: 1.55;
+  --resume-gap: .8em;
+}
+.resume-page[data-compact="true"] { --resume-gap: .5em; line-height: 1.35; }
+.resume-page > :first-child { margin-top: 0; }
+.resume-page > :last-child { margin-bottom: 0; }
+.resume-page h1, .resume-page h2, .resume-page h3,
+.resume-page h4, .resume-page h5, .resume-page h6 {
+  margin: 1em 0 .35em;
+  line-height: 1.2;
+}
+.resume-page h1 {
+  padding-bottom: .25em;
+  border-bottom: .09em solid var(--rule, #2563eb);
+  font-size: 2.35em;
+  letter-spacing: -.035em;
+}
+.resume-page h2 {
+  margin-top: 1.15em;
+  font-size: 1.15em;
+  letter-spacing: .035em;
+}
+.resume-page h3 { color: var(--primary, #2563eb); font-size: 1.05em; }
+.resume-page p, .resume-page ul, .resume-page ol, .resume-page pre,
+.resume-page blockquote, .resume-page table { margin: 0 0 var(--resume-gap); }
+.resume-page ul, .resume-page ol { padding-inline-start: 1.35em; }
+.resume-page li { margin-bottom: calc(var(--resume-gap) / 3); }
+.resume-page li::marker { color: var(--accent, #0ea5e9); }
+.resume-page a { color: var(--primary, #2563eb); }
+.resume-page hr { border: 0; border-top: 1px solid var(--divider, #e5e7eb); margin: var(--resume-gap) 0; }
+.resume-page blockquote { border-inline-start: .2em solid var(--divider); padding-inline-start: .7em; }
+.resume-page em, .resume-page blockquote { color: var(--muted-ink, #6b7280); }
+.resume-page pre { white-space: pre-wrap; }
+.resume-page table { border-collapse: collapse; width: 100%; }
+.resume-page th, .resume-page td { border: 1px solid var(--divider); padding: .25em .45em; }
+.resume-page img { max-width: 100%; height: auto; }
+
+@page { margin: 14mm; }
+@media print {
+  .resume-page {
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    print-color-adjust: exact;
+  }
+  .resume-page h1, .resume-page h2, .resume-page h3 { break-after: avoid; }
+  .resume-page li { break-inside: avoid; }
+}
