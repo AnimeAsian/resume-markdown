@@ -19,27 +19,27 @@ const presets = {
   modern: {
     bg: '#edf1f7', surface: '#ffffff', text: '#1f2937', muted: '#526070',
     primary: '#204caa', accent: '#2862c9', border: '#d6dfea', rule: '#204caa',
-    font: 'system', fontSize: 14, compact: 0
+    font: 'system', fontSize: 14, compact: 0, onePage: 0
   },
   classic: {
     bg: '#efede8', surface: '#fffdf8', text: '#27231f', muted: '#62574d',
     primary: '#664532', accent: '#664532', border: '#dfd5c8', rule: '#664532',
-    font: 'Merriweather', fontSize: 14, compact: 0
+    font: 'Merriweather', fontSize: 14, compact: 0, onePage: 0
   },
   minimal: {
     bg: '#eff1f3', surface: '#ffffff', text: '#242b34', muted: '#535c67',
     primary: '#374151', accent: '#535c67', border: '#dbdfe4', rule: '#dbdfe4',
-    font: 'system', fontSize: 14, compact: 1
+    font: 'system', fontSize: 14, compact: 1, onePage: 0
   },
   dark: {
     bg: '#182232', surface: '#222e40', text: '#f1f5f9', muted: '#b7c4d7',
     primary: '#a8cdff', accent: '#78dce5', border: '#526780', rule: '#78dce5',
-    font: 'system', fontSize: 14, compact: 0
+    font: 'system', fontSize: 14, compact: 0, onePage: 0
   },
   creative: {
     bg: '#f8eaf1', surface: '#ffffff', text: '#38233a', muted: '#674c67',
     primary: '#8b2465', accent: '#a83177', border: '#ead2e1', rule: '#a83177',
-    font: 'system', fontSize: 14, compact: 0
+    font: 'system', fontSize: 14, compact: 0, onePage: 0
   }
 };
 
@@ -56,6 +56,8 @@ const colorProperties = {
   surface: '--paper', text: '--ink', muted: '--muted-ink', primary: '--primary',
   accent: '--accent', border: '--divider', rule: '--rule'
 };
+
+presets.onePage = { ...presets.modern, onePage: 1, compact: 1, fontSize: 13 };
 
 function readStorage(key) {
   try {
@@ -78,6 +80,7 @@ function readTheme() {
       result.fontSize = saved.fontSize;
     }
     result.compact = Number(saved.compact === 1);
+    result.onePage = Number(saved.onePage === 1);
   } catch {
     // A malformed saved theme should not stop the editor from opening.
   }
@@ -97,6 +100,7 @@ function applyTheme() {
   preview.style.setProperty('--resume-font', fontStack);
   preview.style.setProperty('--resume-size', `${theme.fontSize}px`);
   preview.dataset.compact = String(Boolean(theme.compact));
+  preview.dataset.onePage = String(Boolean(theme.onePage));
   workspace.style.setProperty('--preview-bg', theme.bg);
 
   if (googleFont) {
@@ -140,6 +144,7 @@ fontSize.addEventListener('input', () => {
 });
 compact.addEventListener('change', () => {
   theme.compact = Number(compact.checked);
+  if (!theme.compact) theme.onePage = 0;
   saveTheme();
 });
 for (const input of colors) {
@@ -300,7 +305,43 @@ document.querySelector('.app-header').addEventListener('focusout', event => {
     downloadMenu.open = false;
   }
 });
-document.querySelector('#print').addEventListener('click', () => window.print());
+window.addEventListener('beforeprint', () => {
+  delete preview.dataset.printFit;
+  preview.style.removeProperty('--print-size');
+  if (preview.hidden) return;
+
+  const measure = preview.cloneNode(true);
+  measure.removeAttribute('id');
+  measure.classList.add('print-measure');
+  measure.setAttribute('aria-hidden', 'true');
+  document.body.append(measure);
+
+  // At 12 mm margins, use A4's narrower width and Letter's shorter height.
+  // Leave a little room for rounding differences in browser print layout.
+  const maxHeight = 253 * 96 / 25.4;
+  if (measure.getBoundingClientRect().height > maxHeight) {
+    measure.dataset.onePage = 'true';
+    const minimum = Math.min(theme.fontSize, 12.5);
+    for (let size = theme.fontSize; ; size = Math.max(minimum, size - .5)) {
+      measure.style.setProperty('--resume-size', `${size}px`);
+      if (measure.getBoundingClientRect().height <= maxHeight) {
+        preview.style.setProperty('--print-size', `${size}px`);
+        preview.dataset.printFit = 'true';
+        break;
+      }
+      if (size === minimum) break;
+    }
+  }
+  measure.remove();
+});
+window.addEventListener('afterprint', () => {
+  delete preview.dataset.printFit;
+  preview.style.removeProperty('--print-size');
+});
+document.querySelector('#print').addEventListener('click', async () => {
+  await document.fonts.ready;
+  window.print();
+});
 
 async function start() {
   applyTheme();

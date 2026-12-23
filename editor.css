@@ -189,6 +189,7 @@ button, summary, select { cursor: pointer; }
 #theme-panel .panel-heading { border-bottom: 1px solid var(--border); }
 .theme-content { display: grid; gap: .75rem; padding: 1rem; }
 .theme-content label { font-weight: 600; font-size: .875rem; }
+.theme-note { color: var(--muted); font-size: .875rem; }
 .theme-content select {
   width: 100%;
   min-height: 2.5rem;

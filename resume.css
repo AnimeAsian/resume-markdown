@@ -18,7 +18,7 @@
 .resume-page > :last-child { margin-bottom: 0; }
 .resume-page h1, .resume-page h2, .resume-page h3,
 .resume-page h4, .resume-page h5, .resume-page h6 {
-  margin: 1em 0 .35em;
+  margin: var(--heading-top, 1em) 0 var(--heading-bottom, .35em);
   line-height: 1.2;
 }
 .resume-page h1 {
@@ -28,7 +28,7 @@
   letter-spacing: -.035em;
 }
 .resume-page h2 {
-  margin-top: 1.15em;
+  margin-top: var(--heading-top, 1.15em);
   font-size: 1.15em;
   letter-spacing: .035em;
 }
@@ -47,14 +47,39 @@
 .resume-page th, .resume-page td { border: 1px solid var(--divider); padding: .25em .45em; }
 .resume-page img { max-width: 100%; height: auto; }
 
-@page { margin: 14mm; }
+.resume-page[data-one-page="true"] {
+  --resume-gap: .25em;
+  --heading-top: .5em;
+  --heading-bottom: .15em;
+  line-height: 1.22;
+}
+
+.resume-page.print-measure {
+  position: fixed;
+  visibility: hidden;
+  inset: 0 auto auto 0;
+  width: 186mm;
+  padding: 0;
+  margin: 0;
+  display: flow-root;
+}
+
+@page { margin: 12mm; }
 @media print {
   .resume-page {
+    display: flow-root;
     max-width: none;
     padding: 0;
     border-radius: 0;
     box-shadow: none;
     print-color-adjust: exact;
+  }
+  .resume-page[data-print-fit="true"] {
+    --resume-gap: .25em;
+    --heading-top: .5em;
+    --heading-bottom: .15em;
+    font-size: var(--print-size);
+    line-height: 1.22;
   }
   .resume-page h1, .resume-page h2, .resume-page h3 { break-after: avoid; }
   .resume-page li { break-inside: avoid; }
